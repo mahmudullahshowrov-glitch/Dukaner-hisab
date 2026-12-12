@@ -1,0 +1,55 @@
+
+name: Build Dokan Hisab APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'DokanHisab-Android-Studio-Project.zip'
+      - '.github/workflows/main.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Extract project
+        run: |
+          mkdir project
+          unzip -q DokanHisab-Android-Studio-Project.zip -d project
+
+      - name: Setup Gradle
+        run: |
+          wget https://services.gradle.org/distributions/gradle-8.14.3-bin.zip
+          unzip -q gradle-8.14.3-bin.zip
+          echo "$GITHUB_WORKSPACE/gradle-8.14.3/bin" >> $GITHUB_PATH
+
+      - name: Build APK
+        run: |
+          FILE=$(find project -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
+          test -n "$FILE"
+          gradle -p "$(dirname "$FILE")" assembleDebug
+          APK=$(find project -type f -path '*/build/outputs/apk/debug/*.apk' | head -n 1)
+          test -n "$APK"
+          cp "$APK" DokanHisab.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DokanHisab-APK
+          path: DokanHisab.apk
